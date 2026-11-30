@@ -51,7 +51,7 @@ cd "$SCRIPT_DIR"
 cargo build --target wasm32v1-none --release
 
 WASM_DIR="$SCRIPT_DIR/target/wasm32v1-none/release"
-for contract_name in commodity_nft custodian_registry; do
+for contract_name in commodity_nft custodian_registry compliance_engine; do
     if [ -f "$WASM_DIR/$contract_name.wasm" ]; then
         echo "✅ $contract_name built successfully ($(du -h "$WASM_DIR/$contract_name.wasm" | cut -f1))"
     else
@@ -64,6 +64,7 @@ done
 mkdir -p "$REPO_ROOT/deployment"
 cp "$WASM_DIR/commodity_nft.wasm" "$REPO_ROOT/deployment/"
 cp "$WASM_DIR/custodian_registry.wasm" "$REPO_ROOT/deployment/"
+cp "$WASM_DIR/compliance_engine.wasm" "$REPO_ROOT/deployment/"
 echo "✅ WASM files copied to deployment/ directory"
 
 # Generate deployment info
@@ -78,6 +79,11 @@ cat > "$REPO_ROOT/deployment/contracts.json" << EOF
     "wasm_file": "custodian_registry.wasm",
     "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
     "size_bytes": $(wc -c < "$REPO_ROOT/deployment/custodian_registry.wasm")
+  },
+  "compliance_engine": {
+    "wasm_file": "compliance_engine.wasm",
+    "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+    "size_bytes": $(wc -c < "$REPO_ROOT/deployment/compliance_engine.wasm")
   },
   "build_info": {
     "rust_version": "$(rustc --version)",

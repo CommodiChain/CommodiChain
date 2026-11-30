@@ -62,6 +62,9 @@ async function main() {
       console.log('\n⚙️  Update your backend .env with:');
       console.log(`   COMMODITY_NFT_CONTRACT=${deploymentResult.contracts.commodity_nft.contractAddress}`);
       console.log(`   CUSTODIAN_REGISTRY_CONTRACT=${deploymentResult.contracts.custodian_registry.contractAddress}`);
+      if (deploymentResult.contracts.compliance_engine) {
+        console.log(`   COMPLIANCE_ENGINE_CONTRACT=${deploymentResult.contracts.compliance_engine.contractAddress}`);
+      }
 
       console.log('\n🎉 Soroban deployment completed!');
       console.log('\n💡 Next steps:');
@@ -86,17 +89,10 @@ async function buildContracts() {
   const { execSync } = require('child_process');
   
   try {
-    // Build commodity_nft contract
-    console.log('   Building commodity_nft...');
-    execSync('cargo build --target wasm32-unknown-unknown --release', {
-      cwd: './contracts/commodity_nft',
-      stdio: 'inherit'
-    });
-
-    // Build custodian_registry contract
-    console.log('   Building custodian_registry...');
-    execSync('cargo build --target wasm32-unknown-unknown --release', {
-      cwd: './contracts/custodian_registry',
+    // Build all workspace contracts
+    console.log('   Building workspace contracts (wasm32v1-none)...');
+    execSync('cargo build --target wasm32v1-none --release', {
+      cwd: './contracts',
       stdio: 'inherit'
     });
 
@@ -118,6 +114,13 @@ function checkPrerequisites() {
     // Check Rust
     execSync('rustc --version', { stdio: 'pipe' });
     console.log('✅ Rust is installed');
+    try {
+      execSync('stellar --version', { stdio: 'pipe' });
+      console.log('✅ Stellar CLI is installed');
+    } catch {
+      execSync('soroban --version', { stdio: 'pipe' });
+      console.log('✅ Soroban CLI is installed');
+    }
   } catch (error) {
     console.log('❌ Rust is not installed');
     console.log('Please install Rust from https://rustup.rs/');
