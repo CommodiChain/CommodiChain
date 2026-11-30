@@ -23,6 +23,8 @@ app.use(limiter);
 app.use('/api/nft', require('./routes/nft.routes'));
 app.use('/api/commodity', require('./routes/commodity.routes'));
 app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/custodian', require('./routes/custodian.routes'));
+app.use('/api/soroban', require('./routes/soroban.routes'));
 
 // Health check
 app.get('/health', (req, res) => {
