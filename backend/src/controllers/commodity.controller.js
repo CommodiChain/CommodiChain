@@ -166,7 +166,7 @@ class CommodityController {
       }
 
       // Update status
-      const updatedCommodity = await CommodityModel.updateStatus(batchId, status);
+      const updatedCommodity = await CommodityModel.updateStatus(batchId, status.toUpperCase());
 
       res.json({
         success: true,
@@ -255,19 +255,29 @@ class CommodityController {
   async getAllCommodities(req, res) {
     try {
       const { page = 1, limit = 10, status, type, origin } = req.query;
+      const parsedPage = parseInt(page);
+      const parsedLimit = parseInt(limit);
 
-      // This would need to be implemented in the model
-      // For now, return a simplified response
-      const statistics = await CommodityModel.getStatistics();
+      const [{ commodities, total }, statistics] = await Promise.all([
+        CommodityModel.findAll({
+          page: parsedPage,
+          limit: parsedLimit,
+          status,
+          type,
+          origin
+        }),
+        CommodityModel.getStatistics()
+      ]);
 
       res.json({
         success: true,
         data: {
-          commodities: [], // Would be populated by model method
+          commodities,
           statistics,
           pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit)
+            page: parsedPage,
+            limit: parsedLimit,
+            total
           },
           filters: {
             status,

@@ -19,4 +19,8 @@ router.post('/refresh', authController.refreshToken);
 // Logout
 router.post('/logout', authController.logout);
 
+// Profile
+router.get('/profile', authController.authenticate, authController.getProfile);
+router.patch('/profile', authController.authenticate, authController.updateProfile);
+
 module.exports = router;

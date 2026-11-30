@@ -208,6 +208,50 @@ class CommodityModel {
   }
 
   /**
+   * Find all commodities with pagination and filtering
+   * @param {Object} options - Query options
+   * @returns {Promise<Object>} Commodities and total count
+   */
+  static async findAll(options = {}) {
+    try {
+      const { page = 1, limit = 10, status, type, origin } = options;
+      const skip = (page - 1) * limit;
+
+      const where = {
+        ...(status && { status: status.toUpperCase() }),
+        ...(type && { type }),
+        ...(origin && { origin })
+      };
+
+      const [commodities, total] = await Promise.all([
+        prisma.commodity.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            producer: {
+              select: {
+                id: true,
+                stellarPublicKey: true,
+                name: true,
+                email: true
+              }
+            },
+            nft: true
+          }
+        }),
+        prisma.commodity.count({ where })
+      ]);
+
+      return { commodities, total };
+    } catch (error) {
+      console.error('Error finding commodities:', error);
+      throw new Error(`Failed to find commodities: ${error.message}`);
+    }
+  }
+
+  /**
    * Delete commodity (soft delete by marking as inactive)
    * @param {string} batchId - Batch ID
    * @returns {Promise<Object>} Deleted commodity

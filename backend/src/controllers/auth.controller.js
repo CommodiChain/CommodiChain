@@ -7,8 +7,18 @@ const prisma = new PrismaClient();
 
 class AuthController {
   constructor() {
-    // Generate server keypair for SEP-10 challenges
-    this.serverKeypair = require('@stellar/stellar-sdk').Keypair.random();
+    const { Keypair } = require('@stellar/stellar-sdk');
+    this.serverKeypair = process.env.SEP10_SERVER_SECRET
+      ? Keypair.fromSecret(process.env.SEP10_SERVER_SECRET)
+      : Keypair.random();
+
+    this.getChallenge = this.getChallenge.bind(this);
+    this.verifyChallenge = this.verifyChallenge.bind(this);
+    this.refreshToken = this.refreshToken.bind(this);
+    this.logout = this.logout.bind(this);
+    this.getProfile = this.getProfile.bind(this);
+    this.updateProfile = this.updateProfile.bind(this);
+    this.authenticate = this.authenticate.bind(this);
   }
 
   /**

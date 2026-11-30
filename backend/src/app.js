@@ -26,7 +26,11 @@ app.use('/api/auth', require('./routes/auth.routes'));
 
 // Health check
 app.get('/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'OK',
+    timestamp: new Date().toISOString(),
+    network: process.env.STELLAR_NETWORK || 'testnet'
+  });
 });
 
 // Error handling middleware
@@ -40,9 +44,11 @@ app.use('*', (req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 CommodiChain API server running on port ${PORT}`);
-  console.log(`📊 Network: ${process.env.STELLAR_NETWORK}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`🚀 CommodiChain API server running on port ${PORT}`);
+    console.log(`📊 Network: ${process.env.STELLAR_NETWORK}`);
+  });
+}
 
 module.exports = app;

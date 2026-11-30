@@ -29,4 +29,10 @@ router.post('/burn', [
   body('ownerSecret').notEmpty().withMessage('Owner secret key is required')
 ], nftController.burnNFT);
 
+// Get NFTs owned by address
+router.get('/owned/:ownerAddress', nftController.getOwnedNFTs);
+
+// Get NFT transaction history
+router.get('/transactions/:assetCode', nftController.getTransactionHistory);
+
 module.exports = router;

@@ -1,4 +1,12 @@
-const { Contract, SorobanRpc, xdr, scValToNative } = require('@stellar/stellar-sdk');
+const {
+  Contract,
+  SorobanRpc,
+  TransactionBuilder,
+  Operation,
+  Address,
+  xdr,
+  scValToNative
+} = require('@stellar/stellar-sdk');
 const fs = require('fs');
 const path = require('path');
 
@@ -8,7 +16,7 @@ class SorobanService {
       ? 'https://rpc.mainnet.stellar.org'
       : 'https://rpc.testnet.stellar.org';
     
-    this.server = new SorobanRpc(this.rpcUrl);
+    this.server = new SorobanRpc.Server(this.rpcUrl);
     this.networkPassphrase = process.env.STELLAR_NETWORK === 'mainnet' 
       ? 'Public Global Stellar Network ; September 2015'
       : 'Test SDF Network ; September 2015';
@@ -23,7 +31,11 @@ class SorobanService {
   async deployContract(contractName, deployerKeypair) {
     try {
       // Load compiled WASM file
-      const wasmPath = path.join(__dirname, '../../contracts', contractName, 'target', 'wasm', `${contractName}.wasm`);
+      const wasmPath = path.join(
+        __dirname,
+        '../../../contracts/target/wasm32v1-none/release',
+        `${contractName}.wasm`
+      );
       const wasmBuffer = fs.readFileSync(wasmPath);
 
       // Upload contract code
@@ -88,7 +100,7 @@ class SorobanService {
       })
         .addOperation(
           contract.call(
-            "__init",
+            "init",
             ...[
               new Address(adminKeypair.publicKey()).toScVal()
             ]
