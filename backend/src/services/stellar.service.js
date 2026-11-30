@@ -265,6 +265,84 @@ class StellarService {
       return false;
     }
   }
+  /**
+   * Build an unsigned Stellar transfer transaction XDR for client-side signing (e.g., Freighter).
+   */
+  async buildTransferTransaction(assetCode, issuerPublicKey, fromPublicKey, toPublicKey) {
+    try {
+      const fromAccount = await this.server.loadAccount(fromPublicKey);
+      const nftAsset = new StellarSdk.Asset(assetCode, issuerPublicKey);
+
+      const transaction = new StellarSdk.TransactionBuilder(fromAccount, {
+        fee: StellarSdk.BASE_FEE,
+        networkPassphrase: this.networkPassphrase,
+      })
+        .addOperation(StellarSdk.Operation.payment({
+          destination: toPublicKey,
+          asset: nftAsset,
+          amount: '1',
+        }))
+        .setTimeout(300)
+        .build();
+
+      return {
+        xdr: transaction.toXDR(),
+        networkPassphrase: this.networkPassphrase,
+      };
+    } catch (error) {
+      console.error('Error building transfer transaction:', error);
+      throw new Error(`Failed to build transfer transaction: ${error.message}`);
+    }
+  }
+
+  /**
+   * Build an unsigned Stellar burn/redemption transaction XDR for client-side signing.
+   */
+  async buildBurnTransaction(assetCode, issuerPublicKey, ownerPublicKey) {
+    try {
+      const ownerAccount = await this.server.loadAccount(ownerPublicKey);
+      const nftAsset = new StellarSdk.Asset(assetCode, issuerPublicKey);
+
+      const transaction = new StellarSdk.TransactionBuilder(ownerAccount, {
+        fee: StellarSdk.BASE_FEE,
+        networkPassphrase: this.networkPassphrase,
+      })
+        .addOperation(StellarSdk.Operation.payment({
+          destination: issuerPublicKey,
+          asset: nftAsset,
+          amount: '1',
+        }))
+        .setTimeout(300)
+        .build();
+
+      return {
+        xdr: transaction.toXDR(),
+        networkPassphrase: this.networkPassphrase,
+      };
+    } catch (error) {
+      console.error('Error building burn transaction:', error);
+      throw new Error(`Failed to build burn transaction: ${error.message}`);
+    }
+  }
+
+  /**
+   * Submit a client-signed Stellar transaction XDR to Horizon.
+   */
+  async submitSignedTransaction(signedXdr) {
+    try {
+      const transaction = StellarSdk.TransactionBuilder.fromXDR(signedXdr, this.networkPassphrase);
+      const result = await this.server.submitTransaction(transaction);
+
+      return {
+        success: true,
+        transactionHash: result.hash,
+        ledger: result.ledger,
+      };
+    } catch (error) {
+      console.error('Error submitting signed transaction:', error);
+      throw new Error(`Failed to submit signed transaction: ${error.message}`);
+    }
+  }
 }
 
 module.exports = new StellarService();

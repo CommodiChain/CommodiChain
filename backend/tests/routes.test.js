@@ -1,15 +1,19 @@
 const request = require('supertest');
+const jwt = require('jsonwebtoken');
 
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
-    authSession: { deleteMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
-    commodity: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn(), delete: jest.fn() },
-    nFT: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
-    nFTTransaction: { create: jest.fn(), findMany: jest.fn() },
-  };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
-});
+process.env.JWT_SECRET = 'test-jwt-secret';
+
+const mockPrisma = {
+  user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+  authSession: { deleteMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
+  commodity: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn(), delete: jest.fn() },
+  nFT: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
+  nFTTransaction: { create: jest.fn(), findMany: jest.fn() },
+};
+
+jest.mock('@prisma/client', () => ({
+  PrismaClient: jest.fn(() => mockPrisma),
+}));
 
 jest.mock('../src/models/commodity.model', () => ({
   findByBatchId: jest.fn(),
@@ -40,6 +44,9 @@ jest.mock('../src/services/stellar.service', () => ({
   transferNFT: jest.fn(),
   verifyNFTOwnership: jest.fn(),
   burnNFT: jest.fn(),
+  buildTransferTransaction: jest.fn(),
+  buildBurnTransaction: jest.fn(),
+  submitSignedTransaction: jest.fn(),
 }));
 
 jest.mock('../src/services/ipfs.service', () => ({
@@ -55,6 +62,22 @@ const NFTModel = require('../src/models/nft.model');
 const stellarService = require('../src/services/stellar.service');
 
 const VALID_PUBLIC_KEY = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
+const VALID_ISSUER_KEY = 'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBX6G';
+
+function authHeaderFor(role = 'USER') {
+  const token = jwt.sign(
+    { id: 'user-1', stellarPublicKey: VALID_PUBLIC_KEY, role },
+    process.env.JWT_SECRET,
+    { expiresIn: '1h' }
+  );
+  mockPrisma.authSession.findUnique.mockResolvedValue({
+    token,
+    isActive: true,
+    expiresAt: new Date(Date.now() + 3600 * 1000),
+    user: { id: 'user-1', stellarPublicKey: VALID_PUBLIC_KEY, role },
+  });
+  return `Bearer ${token}`;
+}
 
 describe('API Routes Integration', () => {
   describe('Auth routes', () => {
@@ -89,9 +112,18 @@ describe('API Routes Integration', () => {
   });
 
   describe('Commodity routes', () => {
+    test('POST /api/commodity/register returns 401 without auth', async () => {
+      const res = await request(app)
+        .post('/api/commodity/register')
+        .send({ batchId: 'BATCH-1' });
+
+      expect(res.status).toBe(401);
+    });
+
     test('POST /api/commodity/register returns 400 on missing required fields', async () => {
       const res = await request(app)
         .post('/api/commodity/register')
+        .set('Authorization', authHeaderFor('USER'))
         .send({ batchId: 'BATCH-1' });
 
       expect(res.status).toBe(400);
@@ -113,6 +145,7 @@ describe('API Routes Integration', () => {
 
       const res = await request(app)
         .post('/api/commodity/register')
+        .set('Authorization', authHeaderFor('USER'))
         .send({
           batchId: 'BATCH-100',
           type: 'Cocoa',
@@ -124,6 +157,16 @@ describe('API Routes Integration', () => {
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       expect(res.body.data.batchId).toBe('BATCH-100');
+    });
+
+    test('PATCH /api/commodity/:batchId/status returns 403 for USER role', async () => {
+      const res = await request(app)
+        .patch('/api/commodity/BATCH-100/status')
+        .set('Authorization', authHeaderFor('USER'))
+        .send({ status: 'verified' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
     });
 
     test('GET /api/commodity returns 200 with paginated list', async () => {
@@ -167,13 +210,80 @@ describe('API Routes Integration', () => {
   });
 
   describe('NFT routes', () => {
-    test('POST /api/nft/mint returns 400 on invalid payload', async () => {
+    test('POST /api/nft/mint returns 401 without auth', async () => {
       const res = await request(app)
         .post('/api/nft/mint')
         .send({ assetCode: 'GOLD01' });
 
+      expect(res.status).toBe(401);
+    });
+
+    test('POST /api/nft/mint returns 400 on invalid payload', async () => {
+      const res = await request(app)
+        .post('/api/nft/mint')
+        .set('Authorization', authHeaderFor('USER'))
+        .send({ assetCode: 'GOLD01' });
+
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
+    });
+
+    test('POST /api/nft/transfer/prepare returns 200 with unsigned XDR', async () => {
+      stellarService.buildTransferTransaction.mockResolvedValue({
+        xdr: 'AAAA_UNSIGNED_TRANSFER_XDR',
+        networkPassphrase: 'Test SDF Network ; September 2015',
+      });
+
+      const res = await request(app)
+        .post('/api/nft/transfer/prepare')
+        .set('Authorization', authHeaderFor('USER'))
+        .send({
+          assetCode: 'GOLD01',
+          issuer: VALID_ISSUER_KEY,
+          fromPublicKey: VALID_PUBLIC_KEY,
+          toPublicKey: VALID_ISSUER_KEY,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.xdr).toBe('AAAA_UNSIGNED_TRANSFER_XDR');
+    });
+
+    test('POST /api/nft/burn/prepare returns 200 with unsigned XDR', async () => {
+      stellarService.buildBurnTransaction.mockResolvedValue({
+        xdr: 'AAAA_UNSIGNED_BURN_XDR',
+        networkPassphrase: 'Test SDF Network ; September 2015',
+      });
+
+      const res = await request(app)
+        .post('/api/nft/burn/prepare')
+        .set('Authorization', authHeaderFor('USER'))
+        .send({
+          assetCode: 'GOLD01',
+          issuer: VALID_ISSUER_KEY,
+          ownerPublicKey: VALID_PUBLIC_KEY,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.xdr).toBe('AAAA_UNSIGNED_BURN_XDR');
+    });
+
+    test('POST /api/nft/submit returns 200 when submitting signed XDR', async () => {
+      stellarService.submitSignedTransaction.mockResolvedValue({
+        success: true,
+        transactionHash: 'txhash123',
+        ledger: 42,
+      });
+
+      const res = await request(app)
+        .post('/api/nft/submit')
+        .set('Authorization', authHeaderFor('USER'))
+        .send({ signedXdr: 'AAAA_SIGNED_XDR' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.transactionHash).toBe('txhash123');
     });
 
     test('GET /api/nft/owned/:ownerAddress returns 200', async () => {

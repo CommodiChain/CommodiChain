@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const commodityController = require('../controllers/commodity.controller');
+const { authenticate, requireRole } = require('../middleware/auth.middleware');
 const { body } = require('express-validator');
 
 // Register commodity batch
-router.post('/register', [
+router.post('/register', authenticate, [
   body('batchId').notEmpty().withMessage('Batch ID is required'),
   body('type').notEmpty().withMessage('Commodity type is required'),
   body('weight').notEmpty().withMessage('Weight is required'),
@@ -25,11 +26,11 @@ router.get('/producer/:producerId', commodityController.getCommoditiesByProducer
 router.get('/:batchId', commodityController.getCommodity);
 
 // Update commodity status
-router.patch('/:batchId/status', [
+router.patch('/:batchId/status', authenticate, requireRole('ADMIN', 'CUSTODIAN', 'INSPECTOR'), [
   body('status').isIn(['registered', 'verified', 'stored', 'transferred', 'redeemed']).withMessage('Invalid status')
 ], commodityController.updateCommodityStatus);
 
 // Delete commodity
-router.delete('/:batchId', commodityController.deleteCommodity);
+router.delete('/:batchId', authenticate, requireRole('ADMIN', 'USER'), commodityController.deleteCommodity);
 
 module.exports = router;

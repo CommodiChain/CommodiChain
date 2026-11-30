@@ -427,6 +427,102 @@ class NFTController {
       });
     }
   }
+
+  /**
+   * Prepare an unsigned transfer transaction XDR for client-side wallet signing
+   */
+  async prepareTransfer(req, res) {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          success: false,
+          errors: errors.array()
+        });
+      }
+
+      const { assetCode, issuer, fromPublicKey, toPublicKey } = req.body;
+      const result = await stellarService.buildTransferTransaction(
+        assetCode,
+        issuer,
+        fromPublicKey,
+        toPublicKey
+      );
+
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      console.error('Error preparing transfer:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Prepare an unsigned burn transaction XDR for client-side wallet signing
+   */
+  async prepareBurn(req, res) {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          success: false,
+          errors: errors.array()
+        });
+      }
+
+      const { assetCode, issuer, ownerPublicKey } = req.body;
+      const result = await stellarService.buildBurnTransaction(
+        assetCode,
+        issuer,
+        ownerPublicKey
+      );
+
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      console.error('Error preparing burn:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Submit a client-signed Stellar transaction XDR
+   */
+  async submitSignedTransaction(req, res) {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          success: false,
+          errors: errors.array()
+        });
+      }
+
+      const { signedXdr } = req.body;
+      const result = await stellarService.submitSignedTransaction(signedXdr);
+
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      console.error('Error submitting signed transaction:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  }
 }
 
 module.exports = new NFTController();
