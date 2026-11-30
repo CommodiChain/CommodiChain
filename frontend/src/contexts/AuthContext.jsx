@@ -33,12 +33,14 @@ export const AuthProvider = ({ children }) => {
   const fetchUserProfile = async () => {
     try {
       // For demo purposes, set a mock user if backend is not available
-      if (process.env.NODE_ENV === "development") {
+      if (import.meta.env.DEV) {
+        const storedKey =
+          localStorage.getItem("publicKey") ||
+          "GDEMO1234567890123456789012345678901234";
         setUser({
           id: "demo-user",
-          publicKey:
-            localStorage.getItem("publicKey") ||
-            "GDEMO1234567890123456789012345678901234",
+          publicKey: storedKey,
+          stellarPublicKey: storedKey,
           email: "demo@commodichain.com",
         });
         setIsLoading(false);
@@ -49,12 +51,14 @@ export const AuthProvider = ({ children }) => {
       setUser(response.data);
     } catch (error) {
       console.error("Failed to fetch user profile:", error);
+      const storedKey =
+        localStorage.getItem("publicKey") ||
+        "GDEMO1234567890123456789012345678901234";
       // For demo, don't logout on error
       setUser({
         id: "demo-user",
-        publicKey:
-          localStorage.getItem("publicKey") ||
-          "GDEMO1234567890123456789012345678901234",
+        publicKey: storedKey,
+        stellarPublicKey: storedKey,
         email: "demo@commodichain.com",
       });
     } finally {
@@ -65,10 +69,11 @@ export const AuthProvider = ({ children }) => {
   const login = async (publicKey) => {
     try {
       // For demo purposes, simulate successful login
-      if (process.env.NODE_ENV === "development") {
+      if (import.meta.env.DEV) {
         const mockUser = {
           id: "demo-user",
           publicKey: publicKey,
+          stellarPublicKey: publicKey,
           email: "demo@commodichain.com",
         };
         const mockToken = "demo-token-" + Date.now();
@@ -110,6 +115,7 @@ export const AuthProvider = ({ children }) => {
       const mockUser = {
         id: "demo-user",
         publicKey: publicKey,
+        stellarPublicKey: publicKey,
         email: "demo@commodichain.com",
       };
       const mockToken = "demo-token-" + Date.now();

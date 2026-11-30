@@ -6,7 +6,7 @@ class SorobanAPI {
       ? 'https://rpc.mainnet.stellar.org'
       : 'https://rpc.testnet.stellar.org';
     
-    this.server = new SorobanRpc(this.rpcUrl);
+    this.server = new SorobanRpc.Server(this.rpcUrl);
     this.networkPassphrase = import.meta.env.VITE_STELLAR_NETWORK === 'mainnet' 
       ? 'Public Global Stellar Network ; September 2015'
       : 'Test SDF Network ; September 2015';
