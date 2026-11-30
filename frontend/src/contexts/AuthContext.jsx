@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { authAPI } from "../services/api";
 import toast from "react-hot-toast";
 
+const isDemoMode = import.meta.env.VITE_ENABLE_DEMO_AUTH === "true";
+
 const AuthContext = createContext();
 
 export const useAuth = () => {
@@ -32,8 +34,7 @@ export const AuthProvider = ({ children }) => {
 
   const fetchUserProfile = async () => {
     try {
-      // For demo purposes, set a mock user if backend is not available
-      if (import.meta.env.DEV) {
+      if (isDemoMode) {
         const storedKey =
           localStorage.getItem("publicKey") ||
           "GDEMO1234567890123456789012345678901234";
@@ -48,19 +49,24 @@ export const AuthProvider = ({ children }) => {
       }
 
       const response = await authAPI.getProfile();
-      setUser(response.data);
+      setUser(response.data.data || response.data);
     } catch (error) {
       console.error("Failed to fetch user profile:", error);
-      const storedKey =
-        localStorage.getItem("publicKey") ||
-        "GDEMO1234567890123456789012345678901234";
-      // For demo, don't logout on error
-      setUser({
-        id: "demo-user",
-        publicKey: storedKey,
-        stellarPublicKey: storedKey,
-        email: "demo@commodichain.com",
-      });
+      if (isDemoMode) {
+        const storedKey =
+          localStorage.getItem("publicKey") ||
+          "GDEMO1234567890123456789012345678901234";
+        setUser({
+          id: "demo-user",
+          publicKey: storedKey,
+          stellarPublicKey: storedKey,
+          email: "demo@commodichain.com",
+        });
+      } else {
+        setUser(null);
+        setToken(null);
+        localStorage.removeItem("token");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -68,8 +74,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (publicKey) => {
     try {
-      // For demo purposes, simulate successful login
-      if (import.meta.env.DEV) {
+      if (isDemoMode) {
         const mockUser = {
           id: "demo-user",
           publicKey: publicKey,
@@ -89,11 +94,11 @@ export const AuthProvider = ({ children }) => {
 
       // Get challenge from server
       const challengeResponse = await authAPI.getChallenge({ publicKey });
-      const { challenge } = challengeResponse.data;
+      const { challenge } = challengeResponse.data.data || challengeResponse.data;
 
       // Sign challenge with Freighter
-      const { freighterAPI } = await import("@stellar/freighter-api");
-      const signedChallenge = await freighterAPI.signTransaction(challenge);
+      const freighter = await import("@stellar/freighter-api");
+      const signedChallenge = await freighter.signTransaction(challenge);
 
       // Verify signature and get token
       const verifyResponse = await authAPI.verifyChallenge({
@@ -101,7 +106,8 @@ export const AuthProvider = ({ children }) => {
         signature: signedChallenge,
       });
 
-      const { token: newToken, user: userData } = verifyResponse.data;
+      const { token: newToken, user: userData } =
+        verifyResponse.data.data || verifyResponse.data;
       setToken(newToken);
       setUser(userData);
       localStorage.setItem("token", newToken);
@@ -111,22 +117,8 @@ export const AuthProvider = ({ children }) => {
       return true;
     } catch (error) {
       console.error("Login failed:", error);
-      // For demo, still succeed on error
-      const mockUser = {
-        id: "demo-user",
-        publicKey: publicKey,
-        stellarPublicKey: publicKey,
-        email: "demo@commodichain.com",
-      };
-      const mockToken = "demo-token-" + Date.now();
-
-      setUser(mockUser);
-      setToken(mockToken);
-      localStorage.setItem("token", mockToken);
-      localStorage.setItem("publicKey", publicKey);
-
-      toast.success("Successfully logged in with demo credentials!");
-      return true;
+      toast.error(error.response?.data?.error || error.message || "Login failed");
+      return false;
     }
   };
 
