@@ -107,3 +107,8 @@ mintedNFT.json
 
 # Prisma
 prisma/migrations/
+
+# Soroban / Rust build artifacts
+contracts/target/
+contracts/**/test_snapshots/
+deployment/

@@ -1,0 +1,14 @@
+{
+  "name": "commodichain",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CommodiChain - NFT-based proof of ownership for physical commodities on Stellar",
+  "scripts": {
+    "test:contracts": "cargo test --manifest-path contracts/Cargo.toml",
+    "build:contracts": "cargo build --manifest-path contracts/Cargo.toml --target wasm32v1-none --release",
+    "test:backend": "npm --prefix backend test",
+    "build:frontend": "npm --prefix frontend run build",
+    "test": "npm run test:contracts && npm run test:backend",
+    "build": "npm run build:contracts && npm run build:frontend"
+  }
+}
