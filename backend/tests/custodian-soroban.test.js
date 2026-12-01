@@ -26,6 +26,9 @@ jest.mock('../src/services/soroban.service', () => ({
   rpcUrl: 'https://rpc.testnet.stellar.org',
   getNFT: jest.fn(),
   getCustodian: jest.fn(),
+  checkTransferCompliance: jest.fn(),
+  isKycVerified: jest.fn(),
+  isNftFrozen: jest.fn(),
 }));
 
 const app = require('../src/app');
@@ -53,6 +56,7 @@ describe('Custodian & Soroban API Routes', () => {
   afterEach(() => {
     delete process.env.COMMODITY_NFT_CONTRACT;
     delete process.env.CUSTODIAN_REGISTRY_CONTRACT;
+    delete process.env.COMPLIANCE_ENGINE_CONTRACT;
   });
 
   describe('Custodian routes', () => {
@@ -153,6 +157,70 @@ describe('Custodian & Soroban API Routes', () => {
       const configured = await request(app).get('/api/soroban/nft/1');
       expect(configured.status).toBe(200);
       expect(configured.body.data.commodity_type).toBe('Gold');
+    });
+
+    test('GET /api/soroban/custodian/:custodianId handles unconfigured, invalid, and configured', async () => {
+      const unconfigured = await request(app).get('/api/soroban/custodian/1');
+      expect(unconfigured.status).toBe(503);
+
+      process.env.CUSTODIAN_REGISTRY_CONTRACT = 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4';
+      const invalid = await request(app).get('/api/soroban/custodian/0');
+      expect(invalid.status).toBe(400);
+
+      sorobanService.getCustodian.mockResolvedValue({ success: true, custodianId: 1, custodian: { name: 'Vault' } });
+      const configured = await request(app).get('/api/soroban/custodian/1');
+      expect(configured.status).toBe(200);
+      expect(configured.body.data.custodian.name).toBe('Vault');
+    });
+
+    test('GET /api/soroban/compliance/check validates and queries compliance', async () => {
+      const unconfigured = await request(app).get('/api/soroban/compliance/check');
+      expect(unconfigured.status).toBe(503);
+
+      process.env.COMPLIANCE_ENGINE_CONTRACT = 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4';
+      const invalid = await request(app).get('/api/soroban/compliance/check?from=bad&to=bad&nftId=0');
+      expect(invalid.status).toBe(400);
+
+      sorobanService.checkTransferCompliance.mockResolvedValue({
+        compliant: true,
+        from: VALID_PUBLIC_KEY,
+        to: VALID_PUBLIC_KEY,
+        nftId: 1,
+      });
+
+      const ok = await request(app).get(
+        `/api/soroban/compliance/check?from=${VALID_PUBLIC_KEY}&to=${VALID_PUBLIC_KEY}&nftId=1`
+      );
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.compliant).toBe(true);
+    });
+
+    test('GET /api/soroban/compliance/kyc/:address validates and returns KYC status', async () => {
+      const unconfigured = await request(app).get(`/api/soroban/compliance/kyc/${VALID_PUBLIC_KEY}`);
+      expect(unconfigured.status).toBe(503);
+
+      process.env.COMPLIANCE_ENGINE_CONTRACT = 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4';
+      const invalid = await request(app).get('/api/soroban/compliance/kyc/not-a-key');
+      expect(invalid.status).toBe(400);
+
+      sorobanService.isKycVerified.mockResolvedValue({ verified: true, address: VALID_PUBLIC_KEY });
+      const ok = await request(app).get(`/api/soroban/compliance/kyc/${VALID_PUBLIC_KEY}`);
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.verified).toBe(true);
+    });
+
+    test('GET /api/soroban/compliance/nft/:nftId/frozen validates and returns freeze status', async () => {
+      const unconfigured = await request(app).get('/api/soroban/compliance/nft/1/frozen');
+      expect(unconfigured.status).toBe(503);
+
+      process.env.COMPLIANCE_ENGINE_CONTRACT = 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4';
+      const invalid = await request(app).get('/api/soroban/compliance/nft/abc/frozen');
+      expect(invalid.status).toBe(400);
+
+      sorobanService.isNftFrozen.mockResolvedValue({ frozen: false, nftId: 1 });
+      const ok = await request(app).get('/api/soroban/compliance/nft/1/frozen');
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.frozen).toBe(false);
     });
   });
 });

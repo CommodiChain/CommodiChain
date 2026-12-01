@@ -1,4 +1,5 @@
 const {
+  Account,
   Contract,
   SorobanRpc,
   TransactionBuilder,
@@ -9,6 +10,8 @@ const {
 } = require('@stellar/stellar-sdk');
 const fs = require('fs');
 const path = require('path');
+
+const READ_ONLY_SOURCE_ACCOUNT = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
 class SorobanService {
   constructor() {
@@ -193,11 +196,6 @@ class SorobanService {
   async transferNFT(contractAddress, fromKeypair, toAddress, nftId) {
     try {
       const contract = new Contract(contractAddress);
-      
-      const transferParams = {
-        from: new Address(fromKeypair.publicKey()).toScVal(),
-        to: new Address(toAddress).toScVal()
-      };
 
       const transaction = new TransactionBuilder(fromKeypair, {
         fee: '10000',
@@ -206,13 +204,9 @@ class SorobanService {
         .addOperation(
           contract.call(
             "transfer",
-            ...[
-              new Address(fromKeypair.publicKey()).toScVal(),
-              xdr.ScVal.scvMap(Object.entries(transferParams).map(([k, v]) => [
-                new xdr.ScSymbol(k),
-                v
-              ]))
-            ]
+            new Address(fromKeypair.publicKey()).toScVal(),
+            new Address(toAddress).toScVal(),
+            xdr.ScVal.scvU64(xdr.Uint64.fromString(String(nftId)))
           )
         )
         .setTimeout(30)
@@ -405,13 +399,142 @@ class SorobanService {
   }
 
   /**
+   * Simulate a read-only Soroban contract call and decode its return value
+   * @param {string} contractAddress - Contract address
+   * @param {string} method - Contract method name
+   * @param {Array} args - ScVal arguments
+   * @returns {Promise<*>} Decoded native return value
+   */
+  async simulateReadCall(contractAddress, method, args = []) {
+    const contract = new Contract(contractAddress);
+    const source = new Account(READ_ONLY_SOURCE_ACCOUNT, '0');
+    const tx = new TransactionBuilder(source, {
+      fee: '100',
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(contract.call(method, ...args))
+      .setTimeout(30)
+      .build();
+
+    const sim = await this.server.simulateTransaction(tx);
+    if (!SorobanRpc.Api.isSimulationSuccess(sim) || !sim.result?.retval) {
+      throw new Error(sim.error || `Simulation failed for ${method}`);
+    }
+
+    return scValToNative(sim.result.retval);
+  }
+
+  /**
+   * Get custodian details from CustodianRegistry contract
+   * @param {string} contractAddress - CustodianRegistry contract address
+   * @param {number} custodianId - Custodian ID
+   * @returns {Promise<Object>} Custodian details
+   */
+  async getCustodian(contractAddress, custodianId) {
+    try {
+      const custodian = await this.simulateReadCall(contractAddress, 'get_custodian', [
+        xdr.ScVal.scvU64(xdr.Uint64.fromString(String(custodianId))),
+      ]);
+
+      return {
+        success: true,
+        custodian,
+        contractAddress,
+        custodianId,
+      };
+    } catch (error) {
+      console.error('Error getting Soroban custodian:', error);
+      throw new Error(`Failed to get custodian: ${error.message}`);
+    }
+  }
+
+  /**
+   * Check whether a transfer is compliant via ComplianceEngine contract
+   * @param {string} contractAddress - ComplianceEngine contract address
+   * @param {string} fromAddress - Sender Stellar address
+   * @param {string} toAddress - Recipient Stellar address
+   * @param {number} nftId - NFT ID
+   * @returns {Promise<Object>} Compliance result
+   */
+  async checkTransferCompliance(contractAddress, fromAddress, toAddress, nftId) {
+    try {
+      const compliant = await this.simulateReadCall(
+        contractAddress,
+        'check_transfer_compliance',
+        [
+          new Address(fromAddress).toScVal(),
+          new Address(toAddress).toScVal(),
+          xdr.ScVal.scvU64(xdr.Uint64.fromString(String(nftId))),
+        ]
+      );
+
+      return {
+        compliant: Boolean(compliant),
+        from: fromAddress,
+        to: toAddress,
+        nftId,
+        contractAddress,
+      };
+    } catch (error) {
+      console.error('Error checking transfer compliance:', error);
+      throw new Error(`Failed to check transfer compliance: ${error.message}`);
+    }
+  }
+
+  /**
+   * Check whether an account is KYC verified via ComplianceEngine contract
+   * @param {string} contractAddress - ComplianceEngine contract address
+   * @param {string} accountAddress - Stellar account address
+   * @returns {Promise<Object>} KYC status result
+   */
+  async isKycVerified(contractAddress, accountAddress) {
+    try {
+      const verified = await this.simulateReadCall(contractAddress, 'is_kyc_verified', [
+        new Address(accountAddress).toScVal(),
+      ]);
+
+      return {
+        verified: Boolean(verified),
+        address: accountAddress,
+        contractAddress,
+      };
+    } catch (error) {
+      console.error('Error checking KYC status:', error);
+      throw new Error(`Failed to check KYC status: ${error.message}`);
+    }
+  }
+
+  /**
+   * Check whether an NFT is frozen via ComplianceEngine contract
+   * @param {string} contractAddress - ComplianceEngine contract address
+   * @param {number} nftId - NFT ID
+   * @returns {Promise<Object>} Freeze status result
+   */
+  async isNftFrozen(contractAddress, nftId) {
+    try {
+      const frozen = await this.simulateReadCall(contractAddress, 'is_nft_frozen', [
+        xdr.ScVal.scvU64(xdr.Uint64.fromString(String(nftId))),
+      ]);
+
+      return {
+        frozen: Boolean(frozen),
+        nftId,
+        contractAddress,
+      };
+    } catch (error) {
+      console.error('Error checking NFT frozen status:', error);
+      throw new Error(`Failed to check NFT frozen status: ${error.message}`);
+    }
+  }
+
+  /**
    * Build and deploy all contracts
    * @param {Object} deployerKeypair - Deployer's Stellar keypair
    * @returns {Promise<Object>} Deployment results
    */
   async deployAllContracts(deployerKeypair) {
     try {
-      const contracts = ['commodity_nft', 'custodian_registry'];
+      const contracts = ['commodity_nft', 'custodian_registry', 'compliance_engine'];
       const deploymentResults = {};
 
       for (const contractName of contracts) {
