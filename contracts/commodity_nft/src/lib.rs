@@ -1,8 +1,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, Address,
-    Env, Map, String, Symbol, Vec,
+    contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, vec,
+    Address, Env, IntoVal, Map, String, Symbol, Vec,
 };
 
 // Contract data keys
@@ -20,6 +20,7 @@ pub enum Error {
     NFTAlreadyBurned = 5,
     InvalidTransfer = 6,
     AlreadyInitialized = 7,
+    ComplianceCheckFailed = 8,
 }
 
 // Commodity NFT structure
@@ -66,6 +67,7 @@ pub struct ContractState {
     pub nft_counter: u64,
     pub nfts: Map<u64, CommodityNFT>,
     pub owner_nfts: Map<Address, Vec<u64>>,
+    pub compliance_engine: Option<Address>,
 }
 
 #[contract]
@@ -84,9 +86,41 @@ impl CommodityNFTContract {
             nft_counter: 0,
             nfts: Map::new(&env),
             owner_nfts: Map::new(&env),
+            compliance_engine: None,
         };
 
         env.storage().instance().set(&DATA_KEY, &state);
+    }
+
+    /// Configure or clear the ComplianceEngine contract address (admin only)
+    #[allow(deprecated)]
+    pub fn set_compliance_engine(env: Env, admin: Address, engine: Option<Address>) {
+        admin.require_auth();
+
+        let mut state: ContractState = env
+            .storage()
+            .instance()
+            .get(&DATA_KEY)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::Unauthorized));
+
+        if state.owner != admin {
+            panic_with_error!(&env, Error::Unauthorized);
+        }
+
+        state.compliance_engine = engine.clone();
+        env.storage().instance().set(&DATA_KEY, &state);
+        env.events()
+            .publish((symbol_short!("comp_eng"), admin), engine);
+    }
+
+    /// Get the configured ComplianceEngine contract address, if any
+    pub fn get_compliance_engine(env: Env) -> Option<Address> {
+        let state: ContractState = env
+            .storage()
+            .instance()
+            .get(&DATA_KEY)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::Unauthorized));
+        state.compliance_engine
     }
 
     /// Get contract owner
@@ -100,6 +134,7 @@ impl CommodityNFTContract {
     }
 
     /// Mint a new commodity NFT
+    #[allow(deprecated)]
     pub fn mint(env: Env, minter: Address, params: MintParams) -> u64 {
         minter.require_auth();
 
@@ -143,16 +178,18 @@ impl CommodityNFTContract {
             .get(minter.clone())
             .unwrap_or_else(|| Vec::new(&env));
         owner_nfts.push_back(nft_id);
-        state.owner_nfts.set(minter, owner_nfts);
+        state.owner_nfts.set(minter.clone(), owner_nfts);
 
         // Update counter
         state.nft_counter = nft_id;
         env.storage().instance().set(&DATA_KEY, &state);
+        env.events().publish((symbol_short!("mint"), minter), nft_id);
 
         nft_id
     }
 
     /// Transfer NFT ownership
+    #[allow(deprecated)]
     pub fn transfer(env: Env, from: Address, to: Address, nft_id: u64) {
         from.require_auth();
 
@@ -181,6 +218,23 @@ impl CommodityNFTContract {
             panic_with_error!(&env, Error::NFTAlreadyBurned);
         }
 
+        // Enforce ComplianceEngine check when configured
+        if let Some(ref engine) = state.compliance_engine {
+            let compliant: bool = env.invoke_contract(
+                engine,
+                &Symbol::new(&env, "check_transfer_compliance"),
+                vec![
+                    &env,
+                    from.clone().into_val(&env),
+                    to.clone().into_val(&env),
+                    nft_id.into_val(&env),
+                ],
+            );
+            if !compliant {
+                panic_with_error!(&env, Error::ComplianceCheckFailed);
+            }
+        }
+
         // Remove from old owner's list
         let mut old_owner_nfts = state
             .owner_nfts
@@ -189,7 +243,7 @@ impl CommodityNFTContract {
         if let Some(index) = old_owner_nfts.first_index_of(nft_id) {
             old_owner_nfts.remove(index);
         }
-        state.owner_nfts.set(from, old_owner_nfts);
+        state.owner_nfts.set(from.clone(), old_owner_nfts);
 
         // Add to new owner's list
         let mut new_owner_nfts = state
@@ -200,14 +254,17 @@ impl CommodityNFTContract {
         state.owner_nfts.set(to.clone(), new_owner_nfts);
 
         // Update NFT ownership
-        nft.owner = to;
+        nft.owner = to.clone();
         nft.transferred_at = Some(env.ledger().timestamp());
 
         state.nfts.set(nft_id, nft);
         env.storage().instance().set(&DATA_KEY, &state);
+        env.events()
+            .publish((symbol_short!("transfer"), from, to), nft_id);
     }
 
     /// Burn/redeem NFT
+    #[allow(deprecated)]
     pub fn burn(env: Env, owner: Address, nft_id: u64) {
         owner.require_auth();
 
@@ -240,7 +297,7 @@ impl CommodityNFTContract {
         if let Some(index) = owner_nfts.first_index_of(nft_id) {
             owner_nfts.remove(index);
         }
-        state.owner_nfts.set(owner, owner_nfts);
+        state.owner_nfts.set(owner.clone(), owner_nfts);
 
         // Mark as burned
         nft.is_burned = true;
@@ -248,6 +305,7 @@ impl CommodityNFTContract {
 
         state.nfts.set(nft_id, nft);
         env.storage().instance().set(&DATA_KEY, &state);
+        env.events().publish((symbol_short!("burn"), owner), nft_id);
     }
 
     /// Get NFT by ID
@@ -307,6 +365,7 @@ impl CommodityNFTContract {
     }
 
     /// Update NFT metadata (only by contract owner)
+    #[allow(deprecated)]
     pub fn update_metadata(env: Env, admin: Address, nft_id: u64, new_metadata: String) {
         admin.require_auth();
 
@@ -333,6 +392,8 @@ impl CommodityNFTContract {
         nft.metadata_hash = new_metadata;
         state.nfts.set(nft_id, nft);
         env.storage().instance().set(&DATA_KEY, &state);
+        env.events()
+            .publish((symbol_short!("meta_upd"), admin), nft_id);
     }
 
     /// Get contract info
@@ -515,5 +576,85 @@ mod test {
         let new_hash = String::from_str(&env, "QmUpdatedHash456");
         client.update_metadata(&admin, &nft_id, &new_hash);
         assert_eq!(client.get_nft_metadata(&nft_id), new_hash);
+    }
+
+    #[test]
+    fn test_set_compliance_engine_and_unauthorized() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let (client, admin) = setup_contract(&env);
+        let outsider = Address::generate(&env);
+        let engine_addr = Address::generate(&env);
+
+        assert_eq!(client.get_compliance_engine(), None);
+
+        let unauth = client.try_set_compliance_engine(&outsider, &Some(engine_addr.clone()));
+        assert_eq!(unauth, Err(Ok(contract_err(Error::Unauthorized))));
+
+        client.set_compliance_engine(&admin, &Some(engine_addr.clone()));
+        assert_eq!(client.get_compliance_engine(), Some(engine_addr));
+
+        client.set_compliance_engine(&admin, &None);
+        assert_eq!(client.get_compliance_engine(), None);
+    }
+
+    #[test]
+    fn test_transfer_with_compliance_engine() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let (client, admin) = setup_contract(&env);
+
+        let engine_id = env.register(compliance_engine::ComplianceEngine, ());
+        let engine_client = compliance_engine::ComplianceEngineClient::new(&env, &engine_id);
+        engine_client.init(&admin);
+
+        client.set_compliance_engine(&admin, &Some(engine_id));
+
+        let alice = Address::generate(&env);
+        let bob = Address::generate(&env);
+        let custodian = Address::generate(&env);
+        let nft_id = client.mint(&alice, &sample_mint_params(&env, custodian));
+
+        // Unverified accounts fail compliance check
+        let unverified_res = client.try_transfer(&alice, &bob, &nft_id);
+        assert_eq!(
+            unverified_res,
+            Err(Ok(contract_err(Error::ComplianceCheckFailed)))
+        );
+
+        // Verify both accounts
+        let ng = String::from_str(&env, "NG");
+        let gh = String::from_str(&env, "GH");
+        engine_client.set_kyc_status(&admin, &alice, &true, &ng);
+        engine_client.set_kyc_status(&admin, &bob, &true, &gh);
+
+        client.transfer(&alice, &bob, &nft_id);
+        assert_eq!(client.get_nft(&nft_id).owner, bob);
+
+        // Frozen NFT blocks transfer
+        engine_client.freeze_nft(&admin, &nft_id, &String::from_str(&env, "Audit hold"));
+        let frozen_res = client.try_transfer(&bob, &alice, &nft_id);
+        assert_eq!(
+            frozen_res,
+            Err(Ok(contract_err(Error::ComplianceCheckFailed)))
+        );
+
+        // Unfreezing restores transferability
+        engine_client.unfreeze_nft(&admin, &nft_id);
+        client.transfer(&bob, &alice, &nft_id);
+        assert_eq!(client.get_nft(&nft_id).owner, alice);
+
+        // Restricting jurisdiction blocks transfer
+        engine_client.restrict_jurisdiction(&admin, &ng);
+        let restricted_res = client.try_transfer(&alice, &bob, &nft_id);
+        assert_eq!(
+            restricted_res,
+            Err(Ok(contract_err(Error::ComplianceCheckFailed)))
+        );
+
+        // Clearing compliance engine allows transfer again
+        client.set_compliance_engine(&admin, &None);
+        client.transfer(&alice, &bob, &nft_id);
+        assert_eq!(client.get_nft(&nft_id).owner, bob);
     }
 }
