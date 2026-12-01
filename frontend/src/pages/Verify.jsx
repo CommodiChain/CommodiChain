@@ -1,11 +1,13 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useParams } from 'react-router-dom'
 import { useQuery } from 'react-query'
 import { nftAPI } from '../services/api'
-import { Search, ExternalLink, Package, MapPin, Calendar, User, Shield } from 'lucide-react'
+import { Search, ExternalLink, Package, MapPin, Calendar } from 'lucide-react'
 
 const Verify = () => {
-  const [assetCode, setAssetCode] = useState('')
-  const [issuer, setIssuer] = useState('')
+  const { assetCode: paramAssetCode, issuer: paramIssuer } = useParams()
+  const [assetCode, setAssetCode] = useState(paramAssetCode || '')
+  const [issuer, setIssuer] = useState(paramIssuer || '')
   const [isSearching, setIsSearching] = useState(false)
 
   const { data: verificationResult, isLoading, error, refetch } = useQuery(
@@ -16,6 +18,14 @@ const Verify = () => {
       retry: false
     }
   )
+
+  useEffect(() => {
+    if (paramAssetCode && paramIssuer) {
+      setAssetCode(paramAssetCode)
+      setIssuer(paramIssuer)
+      refetch()
+    }
+  }, [paramAssetCode, paramIssuer, refetch])
 
   const handleVerify = async (e) => {
     e.preventDefault()

@@ -350,7 +350,7 @@ class FreighterService {
     }
 
     // Listen for account changes
-    window.addEventListener('stellar_account', async (event) => {
+    window.addEventListener('stellar_account', async () => {
       const isConnected = await window.freighter.isConnected();
       
       if (isConnected && !this.isConnected) {
@@ -365,7 +365,7 @@ class FreighterService {
     });
 
     // Listen for network changes
-    window.addEventListener('stellar_network', async (event) => {
+    window.addEventListener('stellar_network', async () => {
       const oldNetwork = this.network;
       this.network = await window.freighter.getNetwork();
       

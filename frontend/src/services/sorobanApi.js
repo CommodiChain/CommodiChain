@@ -18,7 +18,7 @@ class SorobanAPI {
    * @param {ArrayBuffer} wasmBuffer - Contract WASM
    * @returns {Promise<Object>} Deployment result
    */
-  async deployContract(deployerKeypair, wasmBuffer) {
+  async deployContract() {
     try {
       // This would typically be done on the backend for security
       // Frontend would call backend API to deploy
@@ -154,8 +154,6 @@ class SorobanAPI {
    */
   async getNFT(contractAddress, nftId) {
     try {
-      const contract = new Contract(contractAddress);
-      
       const result = await this.server.getContractData(
         contractAddress,
         xdr.ScVal.scvMap([
@@ -188,8 +186,6 @@ class SorobanAPI {
    */
   async getOwnerNFTs(contractAddress, ownerAddress) {
     try {
-      const contract = new Contract(contractAddress);
-      
       const result = await this.server.getContractData(
         contractAddress,
         xdr.ScVal.scvMap([
@@ -222,8 +218,6 @@ class SorobanAPI {
    */
   async nftExists(contractAddress, nftId) {
     try {
-      const contract = new Contract(contractAddress);
-      
       const result = await this.server.getContractData(
         contractAddress,
         xdr.ScVal.scvMap([
@@ -297,8 +291,6 @@ class SorobanAPI {
    */
   async getContractInfo(contractAddress) {
     try {
-      const contract = new Contract(contractAddress);
-      
       const result = await this.server.getContractData(
         contractAddress,
         xdr.ScVal.scvMap([

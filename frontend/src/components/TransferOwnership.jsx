@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { useMutation } from 'react-query'
 import { nftAPI } from '../services/api'
 import toast from 'react-hot-toast'
-import { ArrowRight, X, Wallet, AlertTriangle } from 'lucide-react'
+import { ArrowRight, X, AlertTriangle } from 'lucide-react'
 
 const TransferOwnership = ({ nft, isOpen, onClose, onSuccess }) => {
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -121,7 +121,7 @@ const TransferOwnership = ({ nft, isOpen, onClose, onSuccess }) => {
             {/* Recipient Public Key */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Recipient's Public Key
+                Recipient&apos;s Public Key
               </label>
               <input
                 type="text"

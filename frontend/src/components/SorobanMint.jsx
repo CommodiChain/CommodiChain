@@ -4,14 +4,14 @@ import { useMutation } from 'react-query'
 import sorobanAPI from '../services/sorobanApi'
 import { nftAPI } from '../services/api'
 import toast from 'react-hot-toast'
-import { Plus, Upload, Package, MapPin, Calendar, User, FileText, Shield, AlertCircle } from 'lucide-react'
+import { Plus, Upload, Package, MapPin, Calendar, User, FileText, Shield } from 'lucide-react'
 
 const SorobanMint = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [useSoroban, setUseSoroban] = useState(true)
   const [selectedFile, setSelectedFile] = useState(null)
   
-  const { register, handleSubmit, formState: { errors }, watch, setValue } = useForm()
+  const { register, handleSubmit, formState: { errors }, setValue } = useForm()
 
   const traditionalMintMutation = useMutation(nftAPI.mint, {
     onSuccess: (data) => {
@@ -408,7 +408,7 @@ const SorobanMint = () => {
             </h3>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Receiver's Stellar Public Key
+                Receiver&apos;s Stellar Public Key
               </label>
               <input
                 type="text"

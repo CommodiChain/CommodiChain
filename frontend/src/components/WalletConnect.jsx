@@ -6,9 +6,9 @@ import {
   Wallet,
   AlertCircle,
   CheckCircle,
-  Shield,
-  ExternalLink,
 } from "lucide-react";
+
+const isDemoMode = import.meta.env.VITE_ENABLE_DEMO_AUTH === "true";
 
 const WalletConnect = () => {
   const { login, isAuthenticated } = useAuth();
@@ -21,17 +21,16 @@ const WalletConnect = () => {
   });
 
   useEffect(() => {
-    // Simulate Freighter detection for demo
-    const timer = setTimeout(() => {
+    if (isDemoMode) {
       setFreighterStatus({
         isAvailable: true,
         isConnected: false,
         publicKey: null,
         network: "TESTNET",
       });
-    }, 1000);
-
-    return () => clearTimeout(timer);
+      return;
+    }
+    checkFreighterAvailability();
   }, []);
 
   const checkFreighterAvailability = async () => {
@@ -52,20 +51,6 @@ const WalletConnect = () => {
       console.error("Error checking Freighter availability:", error);
       setFreighterStatus((prev) => ({ ...prev, isAvailable: false }));
     }
-  };
-
-  const setupEventListeners = () => {
-    freighterService.setupEventListeners(
-      (status) => {
-        setFreighterStatus((prev) => ({ ...prev, ...status }));
-      },
-      (status) => {
-        setFreighterStatus((prev) => ({ ...prev, ...status }));
-      },
-      (status) => {
-        setFreighterStatus((prev) => ({ ...prev, ...status }));
-      },
-    );
   };
 
   const handleConnect = async () => {
@@ -99,46 +84,6 @@ const WalletConnect = () => {
       toast.error("Failed to connect");
     } finally {
       setIsConnecting(false);
-    }
-  };
-
-  const handleDisconnect = async () => {
-    try {
-      const result = await freighterService.disconnect();
-      if (result.success) {
-        setFreighterStatus((prev) => ({
-          ...prev,
-          isConnected: false,
-          publicKey: null,
-          network: null,
-        }));
-        toast.success("Disconnected from wallet");
-      }
-    } catch (error) {
-      console.error("Disconnect failed:", error);
-      toast.error(error.message || "Failed to disconnect from wallet");
-    }
-  };
-
-  const getNetworkIcon = () => {
-    switch (freighterStatus.network) {
-      case "PUBLIC":
-        return "🌍";
-      case "TESTNET":
-        return "🧪";
-      default:
-        return "❓";
-    }
-  };
-
-  const getNetworkColor = () => {
-    switch (freighterStatus.network) {
-      case "PUBLIC":
-        return "text-green-600";
-      case "TESTNET":
-        return "text-blue-600";
-      default:
-        return "text-gray-600";
     }
   };
 

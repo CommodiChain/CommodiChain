@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useMutation, useQuery } from 'react-query'
-import { nftAPI, commodityAPI } from '../services/api'
+import { useMutation } from 'react-query'
+import { nftAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { Plus, Upload, Package, MapPin, Calendar, User, FileText } from 'lucide-react'
 
@@ -9,13 +9,7 @@ const MintNFT = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedFile, setSelectedFile] = useState(null)
   
-  const { register, handleSubmit, formState: { errors }, watch, setValue } = useForm()
-
-  const { data: commodities } = useQuery(
-    'commodities',
-    () => commodityAPI.getAll().then(res => res.data.commodities),
-    { enabled: false }
-  )
+  const { register, handleSubmit, formState: { errors }, setValue } = useForm()
 
   const mintMutation = useMutation(nftAPI.mint, {
     onSuccess: (data) => {
@@ -325,7 +319,7 @@ const MintNFT = () => {
             <h3 className="text-lg font-medium text-gray-900 mb-4">NFT Recipient</h3>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Receiver's Stellar Public Key
+                Receiver&apos;s Stellar Public Key
               </label>
               <input
                 type="text"

@@ -1,5 +1,5 @@
 import React from 'react'
-import { useQuery } from 'react-query'
+import { useQuery, useQueryClient } from 'react-query'
 import { nftAPI, commodityAPI } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import NFTCard from '../components/NFTCard'
@@ -8,6 +8,7 @@ import { Package, TrendingUp, Users, Activity } from 'lucide-react'
 
 const Dashboard = () => {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [selectedNFT, setSelectedNFT] = React.useState(null)
   const [showTransferModal, setShowTransferModal] = React.useState(false)
 
@@ -31,9 +32,9 @@ const Dashboard = () => {
     setShowTransferModal(true)
   }
 
-  const handleTransferSuccess = (result) => {
-    // Refetch NFTs to update the UI
-    window.location.reload()
+  const handleTransferSuccess = () => {
+    queryClient.invalidateQueries('userNFTs')
+    queryClient.invalidateQueries('dashboardStats')
   }
 
   const handleVerify = (nft) => {
