@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { Wallet, LogOut, Package, Search, Home } from 'lucide-react'
+import { Wallet, LogOut, Package, Search, Home, Building2 } from 'lucide-react'
 
 const Navbar = () => {
   const { user, logout } = useAuth()
@@ -62,6 +62,17 @@ const Navbar = () => {
               >
                 <Search className="w-4 h-4" />
                 <span>Verify</span>
+              </Link>
+              <Link
+                to="/custodians"
+                className={`flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                  isActive('/custodians')
+                    ? 'bg-primary-100 text-primary-700'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                <Building2 className="w-4 h-4" />
+                <span>Custodians</span>
               </Link>
             </div>
 
@@ -137,6 +148,17 @@ const Navbar = () => {
           >
             <Search className="w-5 h-5" />
             <span>Verify</span>
+          </Link>
+          <Link
+            to="/custodians"
+            className={`flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium ${
+              isActive('/custodians')
+                ? 'bg-primary-100 text-primary-700'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+            }`}
+          >
+            <Building2 className="w-5 h-5" />
+            <span>Custodians</span>
           </Link>
         </div>
       </div>

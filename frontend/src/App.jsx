@@ -5,6 +5,7 @@ import Navbar from "./components/Navbar";
 import Dashboard from "./pages/Dashboard";
 import Mint from "./pages/Mint";
 import Verify from "./pages/Verify";
+import Custodians from "./pages/Custodians";
 import Login from "./pages/Login";
 import LoadingSpinner from "./components/LoadingSpinner";
 
@@ -78,6 +79,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <Verify />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/custodians"
+            element={
+              <ProtectedRoute>
+                <Custodians />
               </ProtectedRoute>
             }
           />

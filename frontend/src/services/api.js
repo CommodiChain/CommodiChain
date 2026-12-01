@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:3000/api'
 
 // Create axios instance
 const api = axios.create({
@@ -85,6 +85,9 @@ export const sorobanAPI = {
   getStatus: () => api.get('/soroban/status'),
   getNFT: (nftId) => api.get(`/soroban/nft/${nftId}`),
   getCustodian: (custodianId) => api.get(`/soroban/custodian/${custodianId}`),
+  checkTransferCompliance: (params) => api.get('/soroban/compliance/check', { params }),
+  getKycStatus: (address) => api.get(`/soroban/compliance/kyc/${address}`),
+  getNftFrozenStatus: (nftId) => api.get(`/soroban/compliance/nft/${nftId}/frozen`),
 }
 
 export default api
